@@ -1,0 +1,143 @@
+/* Lab tokens — same values as the "Lab · Light" / "Lab · Dark" collections in Figma.
+   Placeholders for testing the pipeline, not a design direction. */
+
+:root,
+[data-theme="light"] {
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1f3f7;
+  --color-surface-pressed: #e4e7ee;
+  --color-on-surface: #15171c;
+  --color-muted: #5a6070;
+  --color-primary: #1f5eff;
+  --color-primary-hover: #164bd6;
+  --color-primary-pressed: #103bad;
+  --color-on-primary: #ffffff;
+  --color-border: #d9dce3;
+}
+
+[data-theme="dark"] {
+  --color-surface: #15171c;
+  --color-surface-hover: #1f2229;
+  --color-surface-pressed: #292d36;
+  --color-on-surface: #f2f3f5;
+  --color-muted: #9aa1b2;
+  --color-primary: #7fa4ff;
+  --color-primary-hover: #9ab8ff;
+  --color-primary-pressed: #b6ccff;
+  --color-on-primary: #0b1530;
+  --color-border: #2e323b;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --radius-md: 10px;
+
+  /* Motion tokens — same numbers as the Figma prototype */
+  --motion-hover: 140ms;
+  --motion-press: 80ms;
+  --motion-expand: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-hover: 0ms;
+    --motion-press: 0ms;
+    --motion-expand: 0ms;
+  }
+}
+
+/* ---------- Button ---------- */
+.lab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  font: 600 15px/1.2 Inter, system-ui, sans-serif;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-hover) var(--ease-out),
+    transform var(--motion-press) var(--ease-out);
+}
+.lab-button:active { transform: scale(0.97); }
+.lab-button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.lab-button--primary { background: var(--color-primary); color: var(--color-on-primary); }
+.lab-button--primary:hover { background: var(--color-primary-hover); }
+.lab-button--primary:active { background: var(--color-primary-pressed); }
+
+.lab-button--secondary {
+  background: var(--color-surface);
+  color: var(--color-on-surface);
+  border-color: var(--color-border);
+}
+.lab-button--secondary:hover { background: var(--color-surface-hover); }
+.lab-button--secondary:active { background: var(--color-surface-pressed); }
+
+/* ---------- Card ---------- */
+.lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: max-content;
+  max-width: 340px;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-family: Inter, system-ui, sans-serif;
+}
+.lab-card__title { margin: 0; font-size: 20px; font-weight: 700; color: var(--color-on-surface); }
+.lab-card__actions { display: flex; gap: var(--space-2); }
+
+/* Height animation without measuring: grid rows 0fr -> 1fr.
+   The gap is folded into the details so collapsed cards don't keep extra space. */
+.lab-card__details {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin-bottom: calc(-1 * var(--space-4));
+  transition:
+    grid-template-rows var(--motion-expand) var(--ease-in-out),
+    opacity var(--motion-expand) var(--ease-in-out),
+    margin-bottom var(--motion-expand) var(--ease-in-out);
+}
+.lab-card__details > p {
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+.lab-card[data-expanded="true"] .lab-card__details {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-bottom: 0;
+}
+
+/* ---------- Stage (code layer canvas) ---------- */
+html, body, #root { margin: 0; height: 100%; }
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 100vh;
+  background: var(--color-surface);
+  transition: background-color var(--motion-expand) var(--ease-in-out);
+}
+.stage .lab-card { animation: enter 600ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+.theme-toggle {
+  position: absolute; top: 16px; right: 16px;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  font: 500 12px/1.2 Inter, system-ui, sans-serif;
+  background: transparent; color: var(--color-muted); border: 1px solid var(--color-border);
+}
