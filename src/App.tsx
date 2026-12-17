@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Host, STUDIES, W, H, render, DEFAULTS, P, setSettings, hexToRgb, rgbToHex, type Settings, type Study } from "./engine";
+import { Host, STUDIES, W, H, render, DEFAULTS, LIGHT, P, setSettings, hexToRgb, rgbToHex, type Settings, type Study } from "./engine";
 import { BRAND } from "./brand";
 
 const COPY: Record<Study["brand"], { name: string; logo: string; caption: string; cta: string; venue?: string }> = {
   orange: { name: "Orange", logo: "Client logo", caption: "Bonjour ! Je suis SITO-E. Je peux vous aider ?", cta: "Touchez l'écran pour commencer" },
   luxury: { name: "Luxury showroom", logo: "Client logo", caption: "Welcome. Shall I show you the collection?", cta: "Tap to begin" },
+  joj: { name: "JOJ Dakar 2026", logo: "Event logo", caption: "Dalal ak jàmm ! Bienvenue aux JOJ Dakar 2026.", cta: "Touchez pour commencer · Tap to start" },
   conference: { name: "CICAD conference", logo: "Event logo", caption: "Bienvenue. Je vous guide jusqu'à votre salle ?", cta: "Touchez pour commencer · Tap to start", venue: "at CICAD" },
 };
 
@@ -121,7 +122,7 @@ export default function App() {
     <div className="viewport">
       <div
         ref={stage}
-        className={`stage brand-${BRAND}`}
+        className={`stage brand-${BRAND}${settings.light ? " light" : ""}`}
         style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})`, ["--accent" as string]: accent }}
         onPointerMove={(e) => host.current.setPointer(toStage(e))}
         onPointerLeave={() => host.current.setPointer(null)}
@@ -145,20 +146,25 @@ export default function App() {
             <button className="x" onClick={() => setPanel(false)} aria-label="Hide panel">×</button>
           </header>
 
-          <section>
+          {MINE.length > 1 && <section>
             <h4>Material</h4>
             <div className="seg">
               {MINE.map((s, i) => <button key={s.id} className={i === idx ? "on" : ""} onClick={() => go(i)}>{short(s)}</button>)}
             </div>
             <p className="note">{study.note}</p>
-          </section>
+          </section>}
+          {MINE.length === 1 && <p className="note">{study.note}</p>}
 
           <section>
             <h4>Colour</h4>
+            <div className="seg">
+              <button className={!settings.light ? "on" : ""} onClick={() => setS((s) => ({ ...s, light: false, eye: DEFAULTS[BRAND].eye, bg: DEFAULTS[BRAND].bg }))}>Dark</button>
+              <button className={settings.light ? "on" : ""} onClick={() => setS((s) => ({ ...s, light: true, eye: LIGHT[BRAND].eye, bg: LIGHT[BRAND].bg }))}>Light</button>
+            </div>
             <Colour label="Eyes" value={settings.eye} onChange={(v) => set("eye", v)} />
             <Colour label="Screen" value={settings.bg} onChange={(v) => set("bg", v)} />
-            {BRAND === "conference" && (
-              <div className="row"><span>Event colours</span>
+            {(BRAND === "conference" || BRAND === "joj") && (
+              <div className="row"><span>{BRAND === "joj" ? "Stripe colours" : "Event colours"}</span>
                 <div className="swatches">
                   {settings.palette.map((c, i) => (
                     <input key={i} type="color" value={rgbToHex(c)} onChange={(e) => set("palette", settings.palette.map((p, j) => (j === i ? hexToRgb(e.target.value) : p)))} />
@@ -175,11 +181,11 @@ export default function App() {
             <Slider label="Look-around range" min={0} max={2} step={0.05} value={settings.gaze} onChange={(v) => set("gaze", v)} />
             <Slider label="Look-around speed" min={0.3} max={2} step={0.05} value={settings.gazeSpeed} onChange={(v) => set("gazeSpeed", v)} />
             <Slider label="Glow" min={0} max={2} step={0.05} value={settings.glow} onChange={(v) => set("glow", v)} />
-            <Slider label="Smile squint" min={0} max={1.25} step={0.05} value={settings.happy} onChange={(v) => set("happy", v)} />
+            <Slider label="Greeting hop" min={0} max={2} step={0.05} value={settings.happy} onChange={(v) => set("happy", v)} />
             <Slider label="Eyes ↔ O transition" min={0.2} max={2} step={0.05} value={settings.morph} onChange={(v) => set("morph", v)} fmt={(v) => `${v.toFixed(2)} s`} />
             {study.id === "orange-balloon" && <Slider label="Balloon float" min={0} max={3} step={0.05} value={settings.bob} onChange={(v) => set("bob", v)} />}
             {BRAND === "luxury" && <Slider label="Light sweep" min={0} max={3} step={0.05} value={settings.sweep} onChange={(v) => set("sweep", v)} />}
-            {BRAND === "conference" && <Slider label="Colour flow" min={0} max={3} step={0.05} value={settings.ripple} onChange={(v) => set("ripple", v)} />}
+            {(BRAND === "conference" || BRAND === "joj") && <Slider label="Colour flow" min={0} max={3} step={0.05} value={settings.ripple} onChange={(v) => set("ripple", v)} />}
             <label className="row check"><span>Play visitor scene when idle</span><input type="checkbox" checked={settings.attract} onChange={(e) => set("attract", e.target.checked)} /></label>
           </section>
 

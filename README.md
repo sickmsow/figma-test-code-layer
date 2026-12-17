@@ -9,6 +9,6 @@ as a visitor.
 
 ## Three code layers
 Each brand is its own branch, differing only in `src/brand.ts`:
-`sitoe-eyes-orange`, `sitoe-eyes-luxury`, `sitoe-eyes-conference`.
+`sitoe-eyes-orange`, `sitoe-eyes-luxury`, `sitoe-eyes-conference`, `sitoe-eyes-joj`.
 Use the Tune panel (T) to change colours and animation; "Copy settings" copies
 the values as JSON so they can become the defaults in `DEFAULTS` (src/engine.ts).

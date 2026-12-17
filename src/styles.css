@@ -29,12 +29,19 @@ body { font-family: "Geist Variable", system-ui, sans-serif; -webkit-font-smooth
   border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
   animation: cta 3.2s ease-in-out infinite;
 }
-@keyframes cta { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 40px 2px color-mix(in srgb, var(--accent) 35%, transparent); } }
+@keyframes cta { 0%, 100% { border-color: color-mix(in srgb, var(--accent) 55%, transparent); } 50% { border-color: var(--accent); } }
 
 .brand-luxury { --accent: #e9dcc3; }
+.brand-joj .caption { color: #fbf8f1; }
 .brand-luxury .caption { color: #f2e7d3; font-weight: 400; }
 .brand-luxury .cta { color: #f2e7d3; background: transparent; animation-duration: 4.6s; }
 .brand-conference .cta { border-image: none; }
+
+/* light screen */
+.stage.light .caption, .brand-luxury.light .caption, .brand-joj.light .caption { color: #16171a; }
+.stage.light .cta, .brand-luxury.light .cta { color: #16171a; }
+.stage.light .logo-slot { border-color: rgba(0,0,0,0.22); color: rgba(0,0,0,0.45); }
+.stage.light .venue { color: rgba(0,0,0,0.45); }
 
 /* tuning panel (outside the kiosk UI) */
 .panel {
