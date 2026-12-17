@@ -31,28 +31,38 @@ body { font-family: "Geist Variable", system-ui, sans-serif; -webkit-font-smooth
 }
 @keyframes cta { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 40px 2px color-mix(in srgb, var(--accent) 35%, transparent); } }
 
-.brand-orange { --accent: #ff7900; }
 .brand-luxury { --accent: #e9dcc3; }
 .brand-luxury .caption { color: #f2e7d3; font-weight: 400; }
 .brand-luxury .cta { color: #f2e7d3; background: transparent; animation-duration: 4.6s; }
-.brand-conference { --accent: #ff3d7f; }
 .brand-conference .cta { border-image: none; }
 
-/* review label, outside the real UI */
-.study-label { position: absolute; right: 72px; top: 60px; text-align: right; max-width: 560px; color: rgba(255,255,255,0.55); }
-.study-n { font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,255,255,0.35); }
-.study-title { font-size: 24px; color: rgba(255,255,255,0.8); margin-top: 6px; }
-.study-note { font-size: 17px; margin-top: 6px; line-height: 1.4; }
-
-.controls {
-  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
-  display: flex; gap: 4px; padding: 6px; border-radius: 999px;
-  background: rgba(30,30,30,0.72); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);
+/* tuning panel (outside the kiosk UI) */
+.panel {
+  position: absolute; top: 12px; right: 12px; bottom: 12px; width: 300px; overflow: auto;
+  background: rgba(22,22,22,0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; color: rgba(255,255,255,0.85);
+  font-size: 12.5px; padding: 14px; display: grid; gap: 14px; align-content: start; scrollbar-width: thin;
 }
-.controls button {
-  font: inherit; font-size: 13px; color: rgba(255,255,255,0.75); background: transparent; border: 0;
-  min-width: 30px; height: 28px; padding: 0 10px; border-radius: 999px; cursor: pointer;
-}
-.controls button:hover { background: rgba(255,255,255,0.1); }
-.controls button.on { background: #fff; color: #000; }
-.controls .sep { width: 1px; background: rgba(255,255,255,0.15); margin: 4px 4px; }
+.panel header { display: flex; justify-content: space-between; align-items: start; }
+.panel header small { display: block; color: rgba(255,255,255,0.45); font-size: 11px; letter-spacing: .04em; }
+.panel header b { font-weight: 500; font-size: 15px; }
+.panel h4 { font-weight: 500; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 8px; }
+.panel section { display: grid; gap: 8px; }
+.panel .x { background: none; border: 0; color: rgba(255,255,255,0.6); font-size: 20px; cursor: pointer; line-height: 1; }
+.panel .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.panel button { font: inherit; color: inherit; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.panel button:hover { background: rgba(255,255,255,0.14); }
+.panel .seg button.on, .panel button.primary { background: #fff; color: #000; }
+.panel .note { color: rgba(255,255,255,0.5); line-height: 1.4; }
+.panel .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.panel .slider { grid-template-columns: 104px 1fr 44px; }
+.panel .slider output { text-align: right; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.6); }
+.panel input[type=range] { width: 100%; accent-color: #fff; }
+.panel input[type=color] { width: 26px; height: 22px; border: 0; padding: 0; background: none; cursor: pointer; }
+.panel .colour { display: flex; gap: 8px; align-items: center; }
+.panel code { font-size: 11.5px; color: rgba(255,255,255,0.6); }
+.panel .swatches { display: flex; gap: 4px; }
+.panel .check input { accent-color: #fff; }
+.panel .actions { grid-template-columns: 1fr 1fr; }
+.panel .keys { color: rgba(255,255,255,0.35); font-size: 11px; line-height: 1.4; }
+.tune-open { position: absolute; top: 12px; right: 12px; font: inherit; font-size: 13px; color: #fff; background: rgba(30,30,30,0.8); border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 6px 14px; cursor: pointer; }

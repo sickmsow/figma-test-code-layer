@@ -6,3 +6,9 @@ into the logo's O and open again), Space or click makes SITO-E talk, the pointer
 as a visitor.
 
 `npm ci && npm run dev`
+
+## Three code layers
+Each brand is its own branch, differing only in `src/brand.ts`:
+`sitoe-eyes-orange`, `sitoe-eyes-luxury`, `sitoe-eyes-conference`.
+Use the Tune panel (T) to change colours and animation; "Copy settings" copies
+the values as JSON so they can become the defaults in `DEFAULTS` (src/engine.ts).

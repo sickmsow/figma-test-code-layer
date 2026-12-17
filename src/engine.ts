@@ -64,18 +64,45 @@ const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3
 const rgba = (c: RGB, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const mix = (a: RGB, b: RGB, t: number): RGB => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
-const ORANGE = hex("#FF7900");
-const ORANGE_HI = hex("#FFB15E");
-const ORANGE_LO = hex("#B44A00");
-const CHAMPAGNE = hex("#F2E7D3");
-const EVENT: RGB[] = [hex("#FF3D7F"), hex("#FF8A00"), hex("#00C2FF"), hex("#7A5CFF")];
+export const hexToRgb = hex;
+export const rgbToHex = (c: RGB) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+
+/** Everything you can tune live from the panel. Colours are RGB triples. */
+export interface Settings {
+  eye: RGB;          // main eye colour
+  bg: RGB;           // screen colour behind the eyes
+  palette: RGB[];    // event colours (conference)
+  speed: number;     // overall animation speed (1 = default)
+  blinkEvery: number;// average seconds between blinks
+  gaze: number;      // how far the eyes travel when they look around
+  gazeSpeed: number; // how quickly they move to a new point
+  glow: number;      // glow and light on the screen
+  bob: number;       // balloon float
+  sweep: number;     // luxury light sweep speed
+  ripple: number;    // speaking ripple / colour flow speed
+  happy: number;     // how strong the smile-squint is
+  attract: boolean;  // play the visitor scene when nobody touches it
+  morph: number;     // seconds for the eyes ↔ O transition
+}
+
+export const DEFAULTS: Record<Brand, Settings> = {
+  orange: { eye: hex("#FF7900"), bg: hex("#000000"), palette: [hex("#FF3D7F"), hex("#FF8A00"), hex("#00C2FF"), hex("#7A5CFF")], speed: 1, blinkEvery: 3.8, gaze: 1, gazeSpeed: 1, glow: 1, bob: 1, sweep: 1, ripple: 1, happy: 1, attract: true, morph: 0.56 },
+  luxury: { eye: hex("#F2E7D3"), bg: hex("#0B0A09"), palette: [hex("#F2E7D3"), hex("#D8C3A0"), hex("#FFFFFF"), hex("#B9A27E")], speed: 1, blinkEvery: 4.6, gaze: 0.8, gazeSpeed: 0.8, glow: 0.9, bob: 1, sweep: 1, ripple: 1, happy: 0.8, attract: true, morph: 0.8 },
+  conference: { eye: hex("#FFFFFF"), bg: hex("#000000"), palette: [hex("#FF3D7F"), hex("#FF8A00"), hex("#00C2FF"), hex("#7A5CFF")], speed: 1, blinkEvery: 3.8, gaze: 1, gazeSpeed: 1, glow: 1, bob: 1, sweep: 1, ripple: 1, happy: 1, attract: true, morph: 0.56 },
+};
+
+export const P: Settings = { ...DEFAULTS.orange, palette: [...DEFAULTS.orange.palette] };
+export function setSettings(s: Settings) { Object.assign(P, s, { palette: [...s.palette] }); }
+
+const hi = (): RGB => mix(P.eye, [255, 255, 255], 0.38);
+const lo = (): RGB => mix(P.eye, [0, 0, 0], 0.32);
 const WHITE: RGB = [255, 255, 255];
 
 function eventColour(p: number): RGB {
-  const n = EVENT.length;
+  const n = P.palette.length;
   const x = ((p % 1) + 1) % 1 * n;
   const i = Math.floor(x);
-  return mix(EVENT[i % n], EVENT[(i + 1) % n], smooth(0, 1, x - i));
+  return mix(P.palette[i % n], P.palette[(i + 1) % n], smooth(0, 1, x - i));
 }
 
 // ---------- the host: behaviour shared by every study ----------
@@ -135,7 +162,7 @@ export class Host {
     const t = this.t;
 
     // ----- story (only when nobody is driving) -----
-    const idleLong = t - this.lastManual > 4;
+    const idleLong = P.attract && t - this.lastManual > 4;
     if (!this.manual && idleLong) {
       this.story += dt;
       const P = this.storyPhase;
@@ -158,6 +185,7 @@ export class Host {
       this.visitor = present || P === "leave" ? this.storyVisitor : null;
       this.pres.target = present ? 1 : 0;
     } else {
+      if (!P.attract && !this.manual) this.visitor = null;
       this.pres.target = this.visitor && this.manual ? 1 - clamp(Math.hypot(this.visitor.x, this.visitor.y) - 0.35, 0, 0.6) : 0;
     }
 
@@ -176,16 +204,16 @@ export class Host {
 
     // happy squint at the end of a greeting and while someone is close + talking finished
     const endingGreet = this.talkUntil > 0 && t > this.talkUntil - 0.6 * tp && t < this.talkUntil + 1.6 * tp;
-    this.happyS.target = endingGreet ? 0.8 : 0;
+    this.happyS.target = endingGreet ? 0.8 * P.happy : 0;
     this.happyS.step(dt);
 
     // ----- gaze -----
     if (this.visitor) {
-      this.gx.k = 120 / tp; this.gy.k = 120 / tp;
+      this.gx.k = (120 * P.gazeSpeed ** 2) / tp; this.gy.k = this.gx.k;
       this.gx.target = clamp(this.visitor.x * 0.9, -1, 1);
       this.gy.target = clamp(this.visitor.y * 0.8, -1, 1);
     } else {
-      this.gx.k = 260 / tp; this.gy.k = 260 / tp;
+      this.gx.k = (260 * P.gazeSpeed ** 2) / tp; this.gy.k = this.gx.k;
       if (t > this.nextSaccade) {
         // idle: look around the hall, with small fixations
         const big = Math.random() < 0.35;
@@ -218,7 +246,7 @@ export class Host {
       else if (b < close + hold) lid = 0;
       else if (b < close + hold + openT) lid = smooth(0, 1, (b - close - hold) / openT);
       else if (this.doubleBlink) { this.doubleBlink = false; this.blinkPhase = -0.07; }
-      else { this.blinkPhase = -1; this.nextBlink = t + rand(2.2, 5.5) * tp; }
+      else { this.blinkPhase = -1; this.nextBlink = t + rand(0.55, 1.45) * P.blinkEvery; }
     }
     // a blink also happens when attention snaps to someone new
     if (this.pres.x - prevP > 0.02 && this.blinkPhase === -1) { this.blinkPhase = 0; this.doubleBlink = false; }
@@ -284,21 +312,20 @@ function happyClip(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: num
 /** Where each eye sits this frame. The whole face shifts toward the gaze. */
 function place(side: number, h: HostState, att: number, reach = 1) {
   const w = EYE_W * att, hh = (EYE_H * att) / 2;
-  const cx = W / 2 + side * EYE_OFF * att + h.gx * 64 * reach;
-  const cy = EYE_Y + h.gy * 40 * reach - h.happy * 16;
+  const cx = W / 2 + side * EYE_OFF * att + h.gx * 64 * reach * P.gaze;
+  const cy = EYE_Y + h.gy * 40 * reach * P.gaze - h.happy * 16;
   return { cx, cy, w, hh };
 }
 
 function accent(s: Study, t: number): RGB {
-  if (s.brand === "orange") return ORANGE;
-  if (s.brand === "luxury") return CHAMPAGNE;
-  return eventColour(t * 0.05);
+  if (s.brand === "conference") return eventColour(t * 0.05);
+  return P.eye;
 }
 
 function background(ctx: CanvasRenderingContext2D, s: Study, h: HostState) {
-  ctx.fillStyle = s.brand === "luxury" ? "#0b0a09" : "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = rgba(P.bg); ctx.fillRect(0, 0, W, H);
   let a = s.brand === "luxury" ? 0.05 : s.brand === "conference" ? 0.06 + h.amp * 0.08 : 0.1;
-  a *= 0.7 + 0.6 * h.presence;
+  a *= (0.7 + 0.6 * h.presence) * P.glow;
   const col = accent(s, h.t);
   const g = ctx.createRadialGradient(W / 2, EYE_Y, 0, W / 2, EYE_Y, 900);
   g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
@@ -318,7 +345,7 @@ function drawMorph(ctx: CanvasRenderingContext2D, col: RGB, m: number, alpha: nu
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = rgba(col); ctx.lineCap = "round";
   ctx.lineWidth = lerp(EYE_W, O_SW, k);
-  ctx.shadowColor = rgba(col, 0.5); ctx.shadowBlur = 50;
+  ctx.shadowColor = rgba(col, 0.5); ctx.shadowBlur = 50 * P.glow;
   for (const [E, O] of [[EL, OL], [ER, OR]] as const) {
     const p = E.map((v, i) => lerp(v, O[i], k));
     ctx.beginPath(); ctx.moveTo(p[0], p[1]);
@@ -351,7 +378,7 @@ export function render(ctx: CanvasRenderingContext2D, s: Study, h: HostState, m 
     }
     ctx.restore();
   }
-  if (m > 0.01) drawMorph(ctx, s.brand === "conference" ? WHITE : accent(s, h.t), m, smooth(0, 0.3, m));
+  if (m > 0.01) drawMorph(ctx, P.eye, m, smooth(0, 0.3, m));
 }
 
 // 1 ─ Solid: the logo's eyes, lit in Orange
@@ -362,9 +389,9 @@ function solidEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att
   ctx.save();
   happyClip(ctx, cx, cy, w, hh, h.happy);
   ctx.translate(cx, cy); ctx.scale(sx, sy);
-  ctx.shadowColor = rgba(ORANGE, 0.5 + 0.3 * h.presence); ctx.shadowBlur = 70 * (1 - 0.6 * h.happy);
+  ctx.shadowColor = rgba(P.eye, 0.5 + 0.3 * h.presence); ctx.shadowBlur = 70 * P.glow * (1 - 0.6 * h.happy);
   const g = ctx.createLinearGradient(0, -hh, 0, hh);
-  g.addColorStop(0, rgba(ORANGE_HI)); g.addColorStop(0.4, rgba(ORANGE)); g.addColorStop(1, rgba(mix(ORANGE, ORANGE_LO, 0.45)));
+  g.addColorStop(0, rgba(hi())); g.addColorStop(0.4, rgba(P.eye)); g.addColorStop(1, rgba(mix(P.eye, lo(), 0.45)));
   ctx.fillStyle = g; capsule(ctx, 0, 0, w, hh * 2); ctx.fill();
   ctx.restore();
 }
@@ -373,7 +400,7 @@ function solidEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att
 function glassEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: number, fill: "orange" | "event") {
   const { cx, cy, w, hh } = place(side, h, att, 0.6);
   const open = Math.max(0.03, h.open);
-  const tint = fill === "orange" ? ORANGE : eventColour(h.t * 0.07 + side * 0.2);
+  const tint = fill === "orange" ? P.eye : eventColour(h.t * 0.07 + side * 0.2);
 
   // light pooled on the floor below
   const refl = ctx.createRadialGradient(cx, EYE_Y + 330, 0, cx, EYE_Y + 330, 200);
@@ -385,7 +412,7 @@ function glassEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att
   ctx.translate(cx, cy); ctx.scale(1, open); ctx.translate(-cx, -cy);
   capsule(ctx, cx, cy, w, hh * 2); ctx.clip();
 
-  ctx.fillStyle = fill === "orange" ? "#1d0c02" : "#0b0a16";
+  ctx.fillStyle = rgba(mix(fill === "orange" ? P.eye : P.palette[2], P.bg, 0.88));
   ctx.fillRect(cx - w, cy - hh, w * 2, hh * 2);
 
   // the light inside moves further than the rod does: refraction
@@ -393,19 +420,19 @@ function glassEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att
   if (fill === "orange") {
     ctx.save(); ctx.translate(ix, iy); ctx.scale(1, 2.6);
     const core = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.95);
-    core.addColorStop(0, "rgba(255,220,170,1)"); core.addColorStop(0.3, rgba(ORANGE_HI, 0.95));
-    core.addColorStop(0.65, rgba(ORANGE, 0.8)); core.addColorStop(1, rgba(ORANGE_LO, 0));
+    core.addColorStop(0, rgba(mix(hi(), [255, 255, 255], 0.45))); core.addColorStop(0.3, rgba(hi(), 0.95));
+    core.addColorStop(0.65, rgba(P.eye, 0.8)); core.addColorStop(1, rgba(lo(), 0));
     ctx.fillStyle = core; ctx.fillRect(-w * 2, -w * 2, w * 4, w * 4);
     ctx.restore();
   } else {
     ctx.globalCompositeOperation = "lighter";
-    const speed = 0.35 + h.amp * 1.4;
+    const speed = (0.35 + h.amp * 1.4) * P.ripple;
     for (let i = 0; i < 4; i++) {
       const a = h.t * speed * (0.6 + i * 0.17) + i * 1.7 + side;
       const bx = ix + Math.cos(a) * w * 0.35, by = iy + Math.sin(a * 1.3) * hh * 0.55;
       ctx.save(); ctx.translate(bx, by); ctx.scale(1, 1.8);
       const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.9);
-      gg.addColorStop(0, rgba(EVENT[i], 0.85 + h.amp * 0.15)); gg.addColorStop(1, rgba(EVENT[i], 0));
+      gg.addColorStop(0, rgba(P.palette[i % P.palette.length], 0.85 + h.amp * 0.15)); gg.addColorStop(1, rgba(P.palette[i % P.palette.length], 0));
       ctx.fillStyle = gg; ctx.fillRect(-w * 2, -w * 2, w * 4, w * 4);
       ctx.restore();
     }
@@ -437,7 +464,7 @@ function glassEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att
 // 3 ─ Balloon: the same bars, inflated
 function balloonEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: number) {
   const t = h.t;
-  const bob = Math.sin(t * 1.25 + side * 0.9) * 12 + Math.sin(t * 0.5 + side) * 6;
+  const bob = (Math.sin(t * 1.25 + side * 0.9) * 12 + Math.sin(t * 0.5 + side) * 6) * P.bob;
   const breathe = 1 + Math.sin(t * 0.9 + side) * 0.015;
   const p = place(side, h, att * breathe);
   const cx = p.cx, cy = p.cy + bob, w = p.w * 1.08, hh = p.hh;
@@ -446,7 +473,7 @@ function balloonEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, a
   const rot = Math.sin(t * 0.8 + side * 2) * 0.04 + h.gx * 0.06;
 
   const fl = ctx.createRadialGradient(cx, EYE_Y + 330, 0, cx, EYE_Y + 330, 180);
-  fl.addColorStop(0, rgba(ORANGE, 0.13)); fl.addColorStop(1, rgba(ORANGE, 0));
+  fl.addColorStop(0, rgba(P.eye, 0.13)); fl.addColorStop(1, rgba(P.eye, 0));
   ctx.fillStyle = fl; ctx.fillRect(cx - 180, EYE_Y + 150, 360, 360);
 
   ctx.save();
@@ -454,8 +481,8 @@ function balloonEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, a
   ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(sx, sy);
   // round shading across the width, light from the top left
   const body = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  body.addColorStop(0, rgba(ORANGE_LO)); body.addColorStop(0.3, rgba(ORANGE_HI));
-  body.addColorStop(0.55, rgba(ORANGE)); body.addColorStop(1, rgba(mix(ORANGE_LO, [0, 0, 0], 0.25)));
+  body.addColorStop(0, rgba(lo())); body.addColorStop(0.3, rgba(hi()));
+  body.addColorStop(0.55, rgba(P.eye)); body.addColorStop(1, rgba(mix(lo(), [0, 0, 0], 0.25)));
   ctx.fillStyle = body; capsule(ctx, 0, 0, w, hh * 2); ctx.fill();
   const shade = ctx.createLinearGradient(0, -hh, 0, hh);
   shade.addColorStop(0, "rgba(255,230,200,0.35)"); shade.addColorStop(0.35, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(60,20,0,0.35)");
@@ -473,7 +500,7 @@ function balloonEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, a
 // shared dot drawing
 function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: RGB, a: number, bloom = 2.6) {
   if (a <= 0.003) return;
-  ctx.globalAlpha = a * 0.55; ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = clamp(a * 0.55 * P.glow); ctx.globalCompositeOperation = "lighter";
   const R = r * bloom; ctx.drawImage(sprite(col), x - R, y - R, R * 2, R * 2);
   ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a;
   ctx.fillStyle = rgba(col); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -486,7 +513,7 @@ function matrixEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, at
   const rows = 7, colGap = w * 0.5, r = w * 0.2;
   const rowGap = (hh * 2 - w * 0.5) / (rows - 1);
   const open = clamp(h.open);
-  const sweep = (h.t * 0.16) % 1.6 - 0.3; // slow light passing over, like a jewellery display
+  const sweep = (h.t * 0.16 * P.sweep) % 1.6 - 0.3; // slow light passing over, like a jewellery display
   for (let i = 0; i < rows; i++) {
     const row = i - (rows - 1) / 2, rn = row / ((rows - 1) / 2); // -1..1
     for (const col of [-0.5, 0.5]) {
@@ -500,7 +527,7 @@ function matrixEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, at
       const sweepB = 0.3 * Math.exp(-Math.pow((pos - sweep) * 5, 2));
       const breath = 0.94 + 0.06 * Math.sin(h.t * 1.1 + row * 0.6 + col * 2);
       const a = clamp(vis * happyCut * (lean * breath + sweepB)) * (0.88 + 0.12 * h.presence);
-      dot(ctx, x, y, r * (1 + h.amp * 0.18 * (0.5 + 0.5 * Math.sin(h.t * 18 + i))), CHAMPAGNE, a, 2.4);
+      dot(ctx, x, y, r * (1 + h.amp * 0.18 * (0.5 + 0.5 * Math.sin(h.t * 18 + i))), P.eye, a, 2.4);
     }
   }
 }
@@ -525,7 +552,7 @@ const DENSE = packed(21);
 // 5 ─ Luxury geometric: the bar cut into facets of light, like a stone
 function gemEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: number) {
   const { cx, cy, hh } = place(side, h, att, 0.6);
-  const open = clamp(h.open), ang = h.t * 0.35;
+  const open = clamp(h.open), ang = h.t * 0.35 * P.sweep;
   for (const p of GEM) {
     const yn = p.y / (EYE_H / 2);
     const vis = smooth(Math.abs(yn) * 0.85, Math.abs(yn) * 0.85 + 0.2, open) * (1 - smooth(0.05, 0.4, h.happy * 1.2 - (1 - yn) * 0.45));
@@ -533,7 +560,7 @@ function gemEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: 
     const glint = Math.pow(clamp(Math.cos(facet - ang * 2 + side * 0.4) * 0.5 + 0.5), 7);
     const lean = 0.7 + 0.3 * clamp((p.x / 60) * h.gx * 0.5 + yn * h.gy * 0.5 + 0.5);
     const a = clamp((0.35 + 0.65 * glint) * lean * vis) * (0.85 + 0.15 * h.presence);
-    dot(ctx, cx + p.x * att, cy + p.y * att * (0.12 + 0.88 * open), 8.5 * att * (1 + glint * 0.4 + h.amp * 0.15), mix(CHAMPAGNE, WHITE, glint * 0.6), a, 3.2);
+    dot(ctx, cx + p.x * att, cy + p.y * att * (0.12 + 0.88 * open), 8.5 * att * (1 + glint * 0.4 + h.amp * 0.15), mix(P.eye, WHITE, glint * 0.6), a, 3.2);
   }
   void hh;
 }
@@ -542,7 +569,7 @@ function gemEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: 
 function talkingDotsEye(ctx: CanvasRenderingContext2D, side: number, h: HostState, att: number) {
   const { cx, cy, w, hh } = place(side, h, att, 0.6);
   const open = clamp(h.open), t = h.t;
-  const glowCol = h.amp > 0.02 ? eventColour(t * 0.25 + side * 0.15) : WHITE;
+  const glowCol = h.amp > 0.02 ? eventColour(t * 0.25 + side * 0.15) : P.eye;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 2.6);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.4);
   g.addColorStop(0, rgba(glowCol, 0.1 + h.amp * 0.25)); g.addColorStop(1, rgba(glowCol, 0));
@@ -554,9 +581,9 @@ function talkingDotsEye(ctx: CanvasRenderingContext2D, side: number, h: HostStat
     if (vis < 0.01) continue;
     // speech travels out from the middle of the bar, up and down
     const d = Math.abs(yn) * 0.8 + Math.abs(p.x) / w * 0.4;
-    const wave = Math.sin((d * 2.6 - t * 3.4) * Math.PI) * 0.5 + 0.5;
+    const wave = Math.sin((d * 2.6 - t * 3.4 * P.ripple) * Math.PI) * 0.5 + 0.5;
     const talk = h.amp * smooth(0.2, 0.9, wave + h.amp * 0.3);
-    const col = mix(WHITE, eventColour(d * 0.7 - t * 0.35 + side * 0.1), clamp(talk * 1.4));
+    const col = mix(P.eye, eventColour(d * 0.7 - t * 0.35 + side * 0.1), clamp(talk * 1.4));
     const lens = 1 + 0.25 * clamp(1 - Math.hypot(p.x / w - h.gx * 0.3, yn - h.gy * 0.6) * 1.6); // gaze bulges the dots
     const idle = 0.62 + 0.15 * (Math.sin(t * 0.9 - d * 3 + side) * 0.5 + 0.5);
     const a = vis * clamp(idle + talk * 0.5) * (0.85 + 0.15 * h.presence);
